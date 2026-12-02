@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PULSE · every 5 min a new PULSE into the chart</title>
+    <meta
+      name="description"
+      content="$PULSE. Every 5 minutes half of the creator fees become one buy into the chart, a fresh green candle, and the tokens get burned. Every pulse = less $PULSE. On Montra, Elysium."
+    />
+    <meta name="theme-color" content="#01141a" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PULSE · every 5 min a new PULSE into the chart" />
+    <meta
+      property="og:description"
+      content="Every 5 minutes half of the $PULSE creator fees become one buy into the chart. Then the tokens are burned. Every pulse = less $PULSE."
+    />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <!-- robots -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+
+  <body>
+    <canvas class="ocean" id="ocean" aria-hidden="true"></canvas>
+    <div class="nav">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="PULSE, back to top">
+          <img src="/logo.png" width="36" height="36" alt="" />
+          <span>PULSE</span>
+        </a>
+        <nav class="tabs" id="tabs" aria-label="Sections">
+          <a href="#live" class="on">Live</a>
+          <a href="#how">How</a>
+          <a href="#rules">Rules</a>
+          <a href="#pulses">Pulses</a>
+          <a href="#launchpad" data-feature="launchpad">Launchpad</a>
+        </nav>
+        <div class="right">
+          <a class="pill ghost small hide-sm" data-link="montra">Montra · Elysium</a>
+          <a class="pill hot small" data-link="buy">Buy $PULSE <span class="arr">↗</span></a>
+        </div>
+      </div>
+    </div>
+
+    <main class="wrap" id="top">
+      <div class="hero" id="live">
+        <div class="sea" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div>
+          <div class="eyebrow">
+            <span class="chip dark">$PULSE · Montra, Elysium</span>
+            <span class="chip" id="badge"><span class="dot" id="badge-dot"></span><span id="badge-text">live · real burns</span></span>
+          </div>
+          <h1><span class="ln">Every 5 min</span><span class="ln">a new PULSE</span><span class="ln serif">into the chart.</span></h1>
+          <p>
+            Half of the creator fees of <b>$PULSE</b> become <b>one buy every 5 minutes</b>: a fresh green
+            candle on the chart. Then the tokens are <b>burned</b>. Every pulse = less $PULSE.
+          </p>
+          <div class="cta">
+            <a class="pill hot" data-link="buy">Buy $PULSE <span class="arr">↗</span></a>
+            <a class="pill" href="#pulses">See the pulses <span class="arr down">↓</span></a>
+            <a class="pill" data-link="x" hidden>X ↗</a>
+            <button class="pill ghost mono" id="ca" type="button">CA <span id="ca-text">soon</span> ⧉</button>
+          </div>
+        </div>
+        <div class="art" id="hero-art"><div class="frame"><img src="/logo-512.png" width="512" height="512" alt="The PULSE mark: a heartbeat drawn in horizontal bars" /></div></div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="sea lines" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div>
+          <div class="lbl"><span class="dot" id="stage-dot"></span><span id="stage-lbl">next pulse in</span></div>
+          <div class="clock mono" id="big-clock" role="timer" aria-label="Time until the next pulse">–:––</div>
+        </div>
+        <div>
+          <div class="sub">Fees stack up. The clock hits zero. <b>PULSE.</b> One buy into the chart, then burned.</div>
+          <div class="track"><i id="clock-fill"></i></div>
+        </div>
+        <div class="row">
+          <div><b><span data-b="pot">–</span> HYPE</b><small>fuel for the next pulse</small></div>
+          <div><b data-b="last-big">–</b><small data-b="last-sub">last pulse</small></div>
+        </div>
+      </div>
+
+      <div class="ticker" id="ticker" hidden><div class="lane" id="lane"></div></div>
+
+      <div class="grid four kpis">
+        <div class="kpi hot"><div class="sea" aria-hidden="true"><i></i><i></i><i></i></div><b data-b="burned">–</b><small>$PULSE burned for good</small></div>
+        <div class="kpi coal"><b data-b="burned-pct">–</b><small>of all $PULSE gone forever</small></div>
+        <div class="kpi"><b><span data-b="spent">–</span> HYPE</b><small><span data-b="spent-usd"></span> pulsed into the chart</small></div>
+        <div class="kpi"><b data-b="runs">–</b><small>pulses so far</small></div>
+      </div>
+
+      <section class="card chart-card">
+        <div class="chart-head">
+          <div>
+            <div class="big"><span data-b="mcap">–</span><span class="cur">mcap</span></div>
+            <div class="under">
+              <span data-b="price">–</span> per $PULSE · real mcap after burns <b data-b="real-mcap">–</b> · HYPE
+              <span data-b="quote-usd">–</span> · updated <span data-b="updated">–</span>
+            </div>
+          </div>
+          <div class="tools">
+            <div class="ranges" id="ranges" role="group" aria-label="Candle length">
+              <button type="button" data-interval="60" class="is-on">1M</button>
+              <button type="button" data-interval="300">5M</button>
+              <button type="button" data-interval="900">15M</button>
+              <button type="button" data-interval="3600">1H</button>
+            </div>
+            <div class="ranges" role="group" aria-label="Zoom">
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="fees">
+          <span class="chip hot">claimed, waiting <b><span data-b="escrow">0</span> HYPE</b><span data-b="escrow-usd"></span></span>
+          <span class="chip">accruing in the pool <b><span data-b="accruing">0</span> HYPE</b></span>
+          <span class="chip amber">next pulse ≈ 🔥 <span data-b="est">0</span> $PULSE</span>
+          <span class="chip">supply <b data-b="supply">–</b> / <span data-b="supply0">1B</span></span>
+          <span class="chip" data-b="venue">Montra pool, Uniswap v4</span>
+        </div>
+        <div class="chart" id="chart-wrap">
+          <div class="chart-host" id="chart" role="img" aria-label="Candlestick chart of $PULSE with every pulse marked"></div>
+          <div class="chart-legend mono" id="chart-legend" aria-live="off"></div>
+          <div class="chart-empty" id="chart-empty" hidden>The chart starts with the first trade on Montra.</div>
+        </div>
+        <div class="legend">
+          <div><span><i class="c"></i>$PULSE price</span><span><i class="b"></i>a pulse: one buy, burned</span></div>
+          <span>drag to move · pinch, drag an axis or use − + to zoom · live from the chain</span>
+        </div>
+        <div class="burnbar" title="share of the original supply burned"><i id="burn-fill"></i></div>
+        <div class="under" data-b="burn-line"></div>
+      </section>
+
+      <section class="card" id="how">
+        <h2>How PULSE works</h2>
+        <p class="lead">No staking. No claiming. Fees become pulses. Pulses become burns.</p>
+        <div class="how">
+          <div class="tile"><div class="n">1</div><b>Fees stack up</b><p>Every trade of $PULSE pays fees to the creator. Nobody touches them. They pile up until the next pulse.</p></div>
+          <div class="tile"><div class="n">2</div><b>Every <span data-b="interval">5 min</span></b><p>The clock hits zero. The engine claims the fees and loads the pulse.</p></div>
+          <div class="tile"><div class="n">3</div><b>PULSE</b><p>The HYPE goes into <b>one buy of $PULSE</b>. One green candle into the chart, on the clock.</p></div>
+          <div class="tile"><div class="n">4</div><b>Burned</b><p>The $PULSE the pulse just bought is <b>burned</b> right away. Supply drops. Nobody can ever sell it.</p></div>
+        </div>
+      </section>
+
+      <section class="card" id="rules">
+        <h2>The rules of PULSE</h2>
+        <p class="lead">Simple. Every number is live from the engine. Every pulse leaves three transactions on the explorer: claim, buy, burn.</p>
+        <div class="rules">
+          <ol>
+            <li><b>On the clock</b><span>A pulse fires every <span data-b="interval">5 min</span>. Always. Nobody can time it, everybody can see it coming.</span></li>
+            <li><b>Fed by fees</b><span>Half of the creator fees Montra pays on $PULSE trades go into every pulse. The other half goes to the dev wallet.</span></li>
+            <li><b>One buy</b><span>The pulse's HYPE becomes one buy of $PULSE in its Uniswap v4 pool on Montra. The wallet always keeps <span data-b="gas">0.1</span> HYPE back for gas.</span></li>
+            <li><b>Burned</b><span>What the pulse bought is burned on chain. Supply goes down on the explorer. Nothing sits in a wallet.</span></li>
+            <li><b>Small fees wait</b><span>Under <span data-b="min-buy">0.05</span> HYPE? It waits and joins the next pulse. A failed pulse retries on the next one.</span></li>
+          </ol>
+          <div class="payout">
+            <h3>The engine</h3>
+            <div class="line"><span>Pulse every</span><b data-b="interval">5 min</b></div>
+            <div class="line"><span>Minimum pulse</span><b><span data-b="min-buy">0.05</span> HYPE</b></div>
+            <div class="line"><span>Gas reserve</span><b><span data-b="gas">0.1</span> HYPE</b></div>
+            <div class="line"><span>Slippage</span><b><span data-b="slip">5</span>%</b></div>
+            <div class="ex">
+              Engine wallet <a class="mono" data-link="wallet" data-b="wallet">set at launch</a>. Every claim, buy
+              and burn is signed from here. Check the supply on the <a data-link="explorer">explorer</a>.
+              <span data-when-link="code" hidden>The engine's code is public on <a data-link="code">GitHub</a>.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card dark" id="launchpad" data-feature="launchpad">
+        <div class="grid two pad">
+          <div>
+            <span class="chip hot">NEW · the launchpad</span>
+            <h2>Launch your own <span class="serif">PULSE.</span></h2>
+            <p class="lead">
+              Any coin launched on the pad pulses on its own, on the same clock as $PULSE. Every 5 minutes its
+              fees become <b>one buy into its chart, burned</b>. And every one of those pulses also buys and
+              burns <b>$PULSE</b>.
+            </p>
+            <div class="grid three split">
+              <div class="tile"><b>90%</b><small>one buy of your coin → burned</small></div>
+              <div class="tile"><b>7%</b><small>one buy of $PULSE → burned</small></div>
+              <div class="tile"><b>3%</b><small>keeps the pad running</small></div>
+            </div>
+            <div class="cta"><a class="pill hot" data-link="pad">Launch a coin ↗</a><a class="pill" data-link="pad-coins">See the coins</a></div>
+          </div>
+          <div class="tile">
+            <h3>More coins on the pad = less $PULSE</h3>
+            <p>Connect a wallet, drop a logo, send the HYPE. Montra deploys it, the engine runs the pulses. Nothing to babysit. Each coin gets a live dashboard exactly like this one.</p>
+            <p>Every pulse of every coin buys $PULSE with 7% of its fees and burns it. Other people's coins fund the $PULSE burn.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="pulses">
+        <h2>Pulses</h2>
+        <p class="lead">Every 5 minutes: claim, buy, burn. Three transactions each, all on the explorer.</p>
+        <div class="rounds" id="log-list"></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          $PULSE on Montra, Elysium. A new pulse into the chart every 5 minutes.<br />
+          Engine wallet <span class="mono" data-b="wallet-full">set at launch</span>. Nothing here is financial advice.
+        </p>
+        <nav class="links" aria-label="Links">
+          <a class="pill small" data-link="explorer">Explorer</a>
+          <a class="pill small" data-link="montra">Montra</a>
+          <a class="pill small" data-link="wallet">Engine wallet</a>
+          <a class="pill small" data-link="x" hidden>X</a>
+          <a class="pill small" data-link="code" hidden>GitHub</a>
+        </nav>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

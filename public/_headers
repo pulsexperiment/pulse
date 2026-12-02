@@ -1,0 +1,13 @@
+# Assets keep Cloudflare Pages' own caching: revalidated on every visit against their ETag.
+# A long-lived rule here once made the edge keep a wrong answer for a new file for a year
+# (a request that arrived while a deploy was still spreading got the page instead of the file).
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache

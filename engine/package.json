@@ -1,0 +1,29 @@
+{
+  "name": "pulse-engine",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Claims the $PULSE creator fees on Montra every 5 minutes, buys $PULSE with the pulse share, burns it, and serves the numbers the site reads.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "dev": "node --env-file-if-exists=.env --watch src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "status": "node scripts/status.mjs",
+    "golive": "node scripts/golive.mjs",
+    "forktest": "node scripts/forktest.ts",
+    "forkplay": "node scripts/forkplay.ts",
+    "forkwallet": "node scripts/forkwallet.ts",
+    "forklaunch": "node scripts/forklaunch.ts"
+  },
+  "dependencies": {
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

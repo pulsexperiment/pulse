@@ -1,0 +1,12 @@
+{
+  "name": "pulse-engine-fork",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A local fork of Elysium for scripts/forktest.ts. Not part of the deployed engine.",
+  "scripts": {
+    "node": "hardhat node --port 8545"
+  },
+  "devDependencies": {
+    "hardhat": "^2.30.0"
+  }
+}

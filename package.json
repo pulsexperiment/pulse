@@ -1,0 +1,32 @@
+{
+  "name": "pulse-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run deploy:site && npm run deploy:engine",
+    "status": "node engine/scripts/status.mjs",
+    "golive": "node engine/scripts/golive.mjs",
+    "deploy:site": "npm run build && wrangler pages deploy dist --project-name pulse-elysium --branch main --commit-dirty=true",
+    "deploy:engine": "cd engine && npm run check && npm test && railway up --service engine --detach"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/unbounded": "^5.3.0",
+    "@fontsource/instrument-serif": "^5.3.0",
+    "lightweight-charts": "5.2.1"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
