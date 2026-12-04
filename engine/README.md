@@ -1,168 +1,95 @@
 # PULSE engine
 
-The service behind https://experimentalpulse.fun. Every 5 minutes it claims the $PULSE creator fees on Montra, sends half to the dev wallet, buys $PULSE with the other half and burns what it bought. It also indexes the pool's trades and serves the numbers the site reads.
+The service behind https://experimentalpulse.fun. Every 5 minutes it counts the $PULSE creator fees that StonkFun paid to its wallet, spends half on one buy of $PULSE and burns what that buy bought. It also follows the coin's price and trades and serves the numbers the site reads.
 
-Node 22.18 or newer, TypeScript run directly by Node (no build step), [viem](https://viem.sh) for the chain.
+Node 22.18 or newer, TypeScript run directly by Node (no build step), [@solana/web3.js](https://github.com/solana-foundation/solana-web3.js) for the chain.
 
 ```
 cd engine
 npm install
 cp .env.example .env
 npm start                # dry run by default
-npm test                 # the pulse math, launch detection, sending decisions, API shapes
+npm test                 # the pulse rules, launch detection, fee counting, the buy check, API shapes
 npm run check            # type-check
 npm run status           # where the running engine stands
-npm run golive -- 0x…    # fallback: point the Railway engine at a token by hand
-npm run forktest         # real pulses on a local fork of Elysium (see below)
+npm run golive -- <mint> # fallback: point the Railway engine at a coin by hand
 ```
 
-## Testing a real pulse without real money
+## How a pulse works on StonkFun
 
-`npm run forktest` runs the whole live path against Montra's real contracts on a local fork of Elysium, with a throwaway key: it hands a pool's creator fees to that key, makes a trade to produce fees, and lets the engine claim, buy and burn. It checks the amounts, that the supply fell by what was burned, that $PULSE the wallet already held is untouched, that the dev share ends up where it should, and that a pulse with no fees sends nothing.
+StonkFun runs on Raydium's LaunchLab. A coin launched there as **standard** pays its creator half of the pool's 1% fee, 0.5% of every trade, in SOL. The creator does not claim it: StonkFun's fee wallet sends it to the wallet that launched the coin as a plain SOL transfer, every minute or two while the coin is busy and about every five minutes otherwise, and keeps doing so after the coin moves to its Raydium pool. Small amounts are held back until they add up. (Read from the chain on 3 Dec 2026. A coin launched as a reward coin pays its creator nothing, and the engine refuses to treat one as $PULSE.)
 
-```
-cd engine/fork && npm install && npm run node     # the fork, leave it running
-cd engine && FORK_TOKEN=0x… FORK_START_BLOCK=… npm run forktest     # in another terminal
-```
+So the engine wallet has to be **the wallet that launches $PULSE**, and on every interval the engine:
 
-`FORK_TOKEN` is any token launched on Montra and `FORK_START_BLOCK` the block it launched in. The fork scripts use that token's pool as their fixture.
+1. **Counts the fees that came in** (`src/fees.ts`): the SOL StonkFun's fee wallet sent to the engine wallet since the last pulse. Nothing else that arrives counts, so SOL you send the wallet yourself is never pulsed. The fee wallet's address is read from StonkFun's record on chain, so a change of address is followed; `FEE_SENDERS` overrides it.
+2. **Splits them** (`src/pulse.ts`): `FEE_SHARE_PCT` for the pulse, the rest for the dev, forwarded to `DEV_WALLET` or left in the wallet.
+3. **Buys once** (`src/swap.ts`): Raydium's trade API quotes and builds the swap, on the launch curve and on the Raydium pool after graduation. Before signing, the engine checks that its wallet is the only signer and, from a dry run, that the transaction takes no more SOL than the pulse is spending and delivers at least the quoted amount less `SLIPPAGE_PCT`. Anything else is refused.
+4. **Burns what it bought**: the exact number of tokens that buy delivered, read from the confirmed transaction. $PULSE the wallet holds for any other reason is never touched.
 
-For a full rehearsal with the site, keep the fork busy and run the engine against it with a short interval:
+Fees under `MIN_BUY_SOL` wait in the ledger and join the next pulse. `FEE_RESERVE_SOL` always stays in the wallet for network fees.
 
-```
-FORK_TOKEN=0x… FORK_START_BLOCK=… npm run forkplay -- ./play.key   # hands the fixture pool's fees to a throwaway wallet, then trades every 20 s
-TOKEN_ADDRESS=0x… START_BLOCK=… \
-  RPC_URL=http://127.0.0.1:8545 SEND_RPC_URL=http://127.0.0.1:8545 SEND_FALLBACK_RPC_URL= \
-  ENGINE_PRIVATE_KEY=$(cat ./play.key) DRY_RUN=false INTERVAL_SEC=30 npm start
-```
+A Solana transaction can only land while its blockhash is fresh, about a minute, so every send ends in one of three known results: confirmed, refused by the program (only the network fee was paid), or expired (nothing happened). The engine writes a transaction's signature down before sending it and looks the result up after a restart, so money is never counted or sent twice.
 
-Then `npm run dev -- --mode engine` in the repo root shows the site on those pulses. A fork adds a second to its clock for every transaction, so after a few hundred pulses its time runs ahead of the real one; the engine sets its deadlines from the chain's clock, so that does not matter.
+## Going live
 
-The fork sends to itself, so the one thing it does not cover is Montra's RPC carrying a transaction to Elysium. `SEND_TEST=true` covers that on the real chain.
+The engine starts in the state its settings put it in:
 
-### Rehearsing the launch as the real wallet
+| State | When |
+| --- | --- |
+| Waiting for the launch | No `TOKEN_MINT`. With `LAUNCH_AFTER` set it asks StonkFun every few seconds which coins its wallet has launched, and starts on the first one that is `$PULSE`, standard, paired with SOL and newer than `LAUNCH_AFTER`. |
+| Following, not armed | The coin exists but something is missing: no key, the wallet is not the coin's creator, or no SOL for fees. `/health` says which under `blocker`. |
+| Armed | `DRY_RUN=false`, `ENGINE_SECRET_KEY` set, the wallet launched the coin and holds SOL. Pulses are real. |
 
-Two more scripts act as a real wallet on the fork, with no key. They need the fork at Elysium's current rules and at a recent block, so the wallet is on the fork what it is on the chain. That matters for a wallet an app has turned into a delegated smart account, which runs the app's code whenever it receives HYPE.
+`ENGINE_SECRET_KEY` is the wallet's secret key as a wallet app exports it (base58), or the list of 64 numbers `solana-keygen` writes. Set it on the host yourself. It is never logged, and `/health` only ever shows the address.
 
-```sh
-cd engine/fork && FORK_HARDFORK=prague FORK_FROM=https://rpc.elysium.kinetiq.xyz FORK_BLOCK=<a recent block> npm run node -- --port 8546
-cd engine && FORK_URL=http://127.0.0.1:8546 FORK_WALLET=0x… FORK_TOKEN=0x… FORK_START_BLOCK=… npm run forkwallet   # claim, buy and burn as the wallet
-cd engine && FORK_URL=http://127.0.0.1:8546 FORK_WALLET=0x… FORK_CONFIG_ID=22 npm run forklaunch     # the launch itself, then a pulse
-```
+Before the launch, two checks can run once each, with real money but very little of it:
 
-`forklaunch` launches PULSE through Montra's factory as the wallet, checks the engine's watcher finds it and would be armed, waits out the anti-snipe fee, and runs a pulse's three calls on the new token. `FORK_CONFIG_ID` is the row of Montra's menu: 22 was the 3% fee with a 60 second anti-snipe window on 2 Dec 2026. Without it the script reads the first sixty rows, which is slow through a fork.
+- `SEND_TEST=true`: the wallet sends itself 0 SOL to prove a transaction of its own reaches the chain.
+- `REHEARSE_MINT=<mint>[,<mint>]`: the wallet buys `REHEARSE_SOL` (default 0.002) of a coin that already trades on StonkFun, then burns exactly what it bought. It is the whole pulse path on a stranger's coin. Use one coin still on its curve and one that has graduated to cover both routes.
 
-## Before the token exists
+Both report on `/health`.
 
-With no `TOKEN_ADDRESS` the engine serves the same API paths answering `started: false`, so the site shows its pre-launch state.
+## What the site reads
 
-With `LAUNCH_AFTER_BLOCK` set it also watches Montra's factory for the launch (`src/launch.ts`) and starts on the token the moment it is on chain. A launch counts only when:
+`GET` only, JSON, never cached. `CORS_ORIGIN` lists the sites allowed to read it.
 
-- a trusted wallet created it: `LAUNCH_CREATORS`, or `DEV_WALLET` if that is not set. The creator is part of Montra's `TokenLaunched` event, so nobody else can fake a match.
-- it is in a block after `LAUNCH_AFTER_BLOCK`, so an earlier launch from the same wallet is never picked up again
-- it is paired with HYPE and its ticker is `LAUNCH_SYMBOL` (default `PULSE`)
+| Endpoint | What |
+| --- | --- |
+| `/api/token` | Status, price, supply, burned, the pot, `nextPulseAt`, the rules, links |
+| `/api/pulses` | The last 60 pulses, newest first (`/api/blasts` is the same) |
+| `/api/trades` | The last 60 trades, newest first |
+| `/api/chart?since=` | Price points and every pulse |
+| `/health` | The engine's own state, for `npm run status` |
 
-The match is saved in `DATA_DIR/launch.json`, so a restart goes straight back to it. Raising `LAUNCH_AFTER_BLOCK` past it discards it.
-
-With `SEND_TEST=true`, once the engine wallet has its key and some HYPE, the engine sends itself 0 HYPE, once, to prove the wallet can get a transaction onto Elysium. `/health` reports how it went.
-
-## What a pulse does
-
-On round times (12:00, 12:05, 12:10, ...):
-
-1. Read the creator fees waiting on Montra.
-2. If the pulse's share of them (`FEE_SHARE_PCT`, 50%), plus anything left over from before, is under `MIN_BUY_HYPE`, do nothing: the fees wait on Montra for the next pulse.
-3. Otherwise claim all of them to the engine wallet.
-4. Forward the other share to `DEV_WALLET`, once it reaches `DEV_FORWARD_MIN_HYPE`. With no dev wallet set, it stays in the engine wallet and is forwarded once one is set. If `DEV_WALLET` is the engine's own wallet, nothing is sent: the share is already there, and a pulse never spends it.
-5. Buy $PULSE with the pulse's share through Montra's router, with the `SLIPPAGE_PCT` limit.
-6. Burn what the buy returned (`burn()` on the token, so the total supply goes down). The engine burns only what its pulses bought: any other $PULSE in the wallet, such as the dev's own buy, is never touched.
-
-`GAS_RESERVE_HYPE` is never spent by the pulse or the dev forward.
-
-**Armed.** Real pulses run only while the engine has its key, Montra pays the pool's creator fees to that wallet (`recipientOf` on the hook), and the wallet holds at least `MIN_GAS_HYPE`. Until then the clock keeps ticking and nothing is recorded, so the site never shows a pulse that did not happen. `/health` says `armed` and, if not, the `blocker`: `no-key`, `not-fee-recipient` or `no-gas`.
-
-**Launch fee.** Right after a launch with an anti-snipe fee, a buy pays up to 99%. The pulse waits, and its fees stay on Montra, while the fee on buys (`currentBuyFeeRate` on the hook) is above `MAX_BUY_FEE_PCT`.
-
-**Ledger.** The engine keeps a small ledger (pulse money claimed but not yet spent, dev money not yet forwarded) and saves it after every step. If a pulse fails halfway, the next one picks up where it stopped. A failed burn is retried: the ledger remembers how much the pulses bought and have not burned yet.
-
-In a dry run (`DRY_RUN=true`) nothing is sent: the fees come from the chain and the buy amount from Montra's quote. Dry pulses are recorded like real ones, so use a dry run for testing only, never on the engine the public site reads.
-
-## Sending transactions
-
-Elysium's sequencer takes transactions from only a few parties, so an ordinary RPC may not get one through. The engine sends through Montra's RPC (`SEND_RPC_URL`, https://rpc.montramarkets.xyz), which forwards them, sometimes through Elysium's inbox on HyperEVM where a transaction waits about 30 seconds and now and then minutes. See https://montramarkets.xyz/docs/rpc.
-
-`src/sender.ts` therefore:
-
-- signs locally and sends the signed bytes, so the hash is known even when the RPC's answer is lost
-- sends one transaction at a time and waits until it has landed, was dropped, or 12 minutes pass
-- offers twice the base fee, as Montra's docs ask; only the base fee is charged
-- waits and retries when the RPC says it is busy or a limit is reached
-- falls back to `SEND_FALLBACK_RPC_URL` only when Montra's RPC did not take the transaction
-
-A transaction that was sent and not seen to land in time is written to the ledger (`inFlight`). The next pulse settles it first, from its receipt, and sends nothing until it has: no money is counted or sent twice.
-
-## Burns outside the pulses
-
-When the token's creator, `DEV_WALLET` or a wallet in `DEV_BURN_WALLETS` burns $PULSE or sends it to `0x…dEaD`, the engine reads that from the token's `Transfer` events (`src/burns.ts`) and the site lists it next to the pulses with its transaction. The engine wallet is watched too, since it can be the dev wallet; a pulse's own burn is told apart by its transaction. `burned` in the API is what left the supply plus what sits at the dead address.
+Price and status come from StonkFun's public API, with Jupiter's price as a second source. Trades come from Raydium's launch history while the coin is on its curve and from GeckoTerminal after it graduates. None of them needs a key.
 
 ## Settings
 
-All in `.env.example`. The main ones:
+All in `.env.example`, with what each does. The ones that matter most:
 
-| Variable | Default | What it does |
+| Variable | Default | What |
 | --- | --- | --- |
-| `TOKEN_ADDRESS` | | The $PULSE contract. Leave empty to wait for the launch. |
-| `LAUNCH_AFTER_BLOCK` | | Turns the launch watch on: only launches after this block count. |
-| `LAUNCH_CREATORS` | `DEV_WALLET` | Wallets whose launch is trusted, comma separated. |
-| `LAUNCH_SYMBOL` | `PULSE` | The ticker to wait for. |
-| `DRY_RUN` | `true` | `false`: pulses are real once the engine is armed. |
-| `ENGINE_PRIVATE_KEY` | | Key of the engine wallet, which must be the pool's fee recipient. Set it on the host only. |
-| `DEV_WALLET` | | Gets the share that is not pulsed. |
-| `FEE_SHARE_PCT` | `50` | Share of the claimed fees that goes into the pulse. |
-| `INTERVAL_SEC` | `300` | Time between pulses. |
-| `MIN_BUY_HYPE` | `0.05` | Smallest pulse. Below it the fees wait. |
-| `GAS_RESERVE_HYPE` | `0.1` | HYPE always left in the wallet for gas. |
-| `SLIPPAGE_PCT` | `5` | Worst accepted price move on the buy. |
-| `MAX_BUY_FEE_PCT` | `10` | A pulse waits while Montra charges buys more than this. |
-| `RPC_URL` | Montra's RPC, then Elysium's | Where the engine reads. Several, comma separated, in order. |
-| `SEND_RPC_URL` | Montra's RPC | Where transactions are sent. |
-| `SEND_TEST` | off | `true`: the one-time 0 HYPE self-send. |
-| `DATA_DIR` | `./data` | Where history is kept. Mount a volume here on Railway. |
-| `CORS_ORIGIN` | `*` | Sites allowed to read the API. |
+| `ENGINE_SECRET_KEY` | none | The engine wallet's key. Must be the wallet that launches the coin. |
+| `RPC_URL` | two public RPCs | Solana RPCs, comma separated. A private one lands transactions more reliably. |
+| `LAUNCH_AFTER` | none | Turns the launch watch on. A date such as `2026-12-03T18:00:00Z`. |
+| `TOKEN_MINT` | none | Skips the watch and starts on this coin. |
+| `DRY_RUN` | `true` | `true` reads and quotes and sends nothing. |
+| `INTERVAL_SEC` | `300` | How often a pulse runs. |
+| `FEE_SHARE_PCT` | `50` | The pulse's share of the creator fees. |
+| `MIN_BUY_SOL` | `0.01` | The smallest pulse. |
+| `FEE_RESERVE_SOL` | `0.02` | SOL the engine never spends. |
+| `SLIPPAGE_PCT` | `5` | How far the price may move under a buy. |
 
-## API
+## What it depends on
 
-Read-only JSON, never cached, CORS per `CORS_ORIGIN`.
+- **StonkFun keeps paying.** The creator's share is sent by StonkFun's own wallet. If it stopped, or changed how it pays, the engine would see no fees and every pulse would wait. `/health` shows the fees seen so far.
+- **The engine wallet launches only $PULSE.** The share is paid per creator, not per coin, so fees from any other coin that wallet launched would be pulsed into $PULSE too.
+- **Raydium's trade API** for the buy, and an RPC for everything on chain. If either is down a pulse fails and its money waits for the next one.
 
-| Path | What |
-| --- | --- |
-| `/api/token` | Market numbers, supply and burns, the pot, the next pulse time, `armed`, burns outside the pulses, the rules, links |
-| `/api/pulses` | The last 60 pulses, newest first (`/api/blasts` is the same) |
-| `/api/trades` | The last 60 trades, newest first, with `engine: true` on the engine's own buys |
-| `/api/chart?since=<unix>` | Price points (USD) and the burned pulses, after `since` |
-| `/health` | Before launch: what it is watching for, the engine wallet, the send test. After: `armed`, `blocker`, the wallet's gas, the fees waiting, the last send. |
+## Deploying
 
-The fee split is not in the API. The site states it in words.
+The service runs on Railway from this folder (`railway.json`), with a volume mounted at `DATA_DIR` so its history survives deploys:
 
-## Deploy on Railway
-
-1. New service from the GitHub repo, with **root directory** `engine`. `railway.json` sets the start command and the `/health` check.
-2. Add a **volume** mounted at `/data` and set `DATA_DIR=/data`.
-3. Set `DEV_WALLET`, `CORS_ORIGIN`, `LAUNCH_AFTER_BLOCK` (the chain's height now), `DRY_RUN=false` and `SEND_TEST=true`.
-4. Generate a public domain for the service and use it as the site's `VITE_API_BASE`.
-5. Add `ENGINE_PRIVATE_KEY` yourself, in Railway's variables.
-
-## How it reads Montra
-
-The engine reads Montra's contract addresses from its registry (`0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7` on Elysium, chain 99901). The function and event signatures are from Montra's docs (https://montramarkets.xyz/docs/reference):
-
-- factory `TokenLaunched` event: the token's creator, pool id and fee recipient
-- hook `poolKey`, `recipientOf`, `currentBuyFeeRate`, `claim(poolId, to)` and its `CreatorFeesClaimed` event: claim works only for the fee recipient
-- lens `creatorClaimable(hook, poolId)`: the creator fees waiting
-- router `quoteExactIn` and `swapExactIn((key, zeroForOne, amountIn, minAmountOut, recipient, deadline))`, paid in native HYPE with `msg.value` equal to `amountIn`
-- Uniswap v4 PoolManager `Swap` events: trades and prices
-- the token's `burn(uint256)` and `Transfer` events
-
-Claim, quote, buy and burn were each simulated against mainnet before launch: claim succeeds for the fee recipient and is refused for anyone else, the buy and the burn go through.
-
-Not used yet: Montra's fee splitter, which could split the fees between the engine and the dev wallet on chain instead.
+```
+npm run deploy:engine      # from the repo root: type-checks, runs the tests, then `railway up`
+```

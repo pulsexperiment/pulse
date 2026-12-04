@@ -1,7 +1,7 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/geist-mono';
 import './styles/site.css';
+import './styles/stonk.css';
 
 import { config, isDemo } from './config';
 import { createDemo } from './data/demo';

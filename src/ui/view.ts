@@ -10,7 +10,8 @@ import { $, el, isHttpUrl, setFigure, setText, toast } from './dom';
 const FIRING_MS = 2800;
 const TICKER_TRADES = 30;
 const TICKER_PULSES = 8;
-const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
+/** A Solana transaction signature: base58, 64 bytes. */
+const TX_HASH = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 const SYMBOL = `$${config.symbol}`;
 const Q = config.quote;
 
@@ -198,8 +199,8 @@ export function initView(): View {
         amt.classList.add('dry');
         amt.textContent = 'failed';
       } else {
-        // The engine explains a wait that is not about the amount: Montra's launch fee, or a transaction still on its way.
-        const explained = (pulse.reason === 'launch-fee' || pulse.reason === 'in-flight') && pulse.note;
+        // The engine explains a wait that is not about the amount: the wallet is down to its reserve, or a transaction is still on its way.
+        const explained = (pulse.reason === 'gas-reserve' || pulse.reason === 'in-flight') && pulse.note;
         who.textContent = explained
           ? (pulse.note as string)
           : pulse.pot < 0.00005
@@ -269,7 +270,7 @@ export function initView(): View {
 
     const pad = config.links.pad;
     setLink('buy', state.links.buy, `${SYMBOL} is not live yet. This button opens ${config.launchpad} at launch.`);
-    setLink('montra', config.links.montra, '');
+    setLink('venue', config.links.venue, '');
     setLink('x', config.links.x, '', true);
     setLink('code', config.links.code, '', true);
     // A sentence that only makes sense with its link stays out until the link exists.
@@ -365,7 +366,7 @@ export function initView(): View {
     setText('supply0', compact(state.supply0));
     setText(
       'venue',
-      state.graduated ? `buys via ${config.launchpad} pool, Uniswap v4` : `${config.launchpad} curve, ${percent(state.curveProgress, 0)} filled`,
+      state.graduated ? 'buys via its Raydium pool' : `${config.launchpad} curve, ${percent(state.curveProgress, 0)} filled`,
     );
     burnFill.style.width = `${Math.max(0, Math.min(100, burnedAllPct * 100))}%`;
     const onChain = `${Math.round(burnedAll).toLocaleString('en-US')} ${SYMBOL} burned on chain (${percent(burnedAllPct, 3)} of ${compact(supply0)})`;

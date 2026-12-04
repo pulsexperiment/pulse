@@ -1,160 +1,149 @@
 /**
  * Starts the PULSE engine.
  *
- * Before the token exists it serves the pre-launch API and watches Montra
- * for the launch (waiting.ts, launch.ts). Once there is a token, from
- * TOKEN_ADDRESS or from that watch, it finds the token's pool, indexes its
- * trades, runs a pulse on every interval and serves the numbers the site reads.
+ * Before the coin exists it serves the pre-launch API and watches StonkFun for
+ * the launch (waiting.ts, launch.ts). Once there is a coin, from TOKEN_MINT or
+ * from that watch, it follows its price and trades, runs a pulse on every
+ * interval and serves the numbers the site reads.
  */
-import { formatEther } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { PublicKey } from '@solana/web3.js';
 import { startApi } from './api.ts';
-import { Burns, burnWallets } from './burns.ts';
-import { connect } from './chain.ts';
-import { loadConfig } from './config.ts';
+import { loadConfig, toSol, WSOL_MINT } from './config.ts';
 import { Engine } from './engine.ts';
-import { Indexer } from './indexer.ts';
+import { discoverFeeSender, Fees, readFeeSenders } from './fees.ts';
 import { log, shortError } from './log.ts';
 import { Market } from './market.ts';
-import { findPool, resolveContracts, tokenAbi } from './montra.ts';
-import { Sender } from './sender.ts';
-import { splitClaim } from './pulse.ts';
 import type { Snapshot } from './payload.ts';
+import { splitClaim } from './pulse.ts';
+import { Chain } from './solana.ts';
+import { StonkFun } from './stonkfun.ts';
 import { Store } from './store.ts';
+import { Buyer } from './swap.ts';
+import { PoolTrades } from './tradefeed.ts';
+import { Trades } from './trades.ts';
 import { waitForLaunch } from './waiting.ts';
 
 async function main(): Promise<void> {
-  if (!(process.env.TOKEN_ADDRESS ?? '').trim()) {
-    // No token yet: wait for the launch. This returns only once it is on chain.
+  if (!(process.env.TOKEN_MINT ?? '').trim()) {
+    // No coin yet: wait for the launch. This returns only once StonkFun lists it.
     const launch = await waitForLaunch();
-    process.env.TOKEN_ADDRESS = launch.token;
-    if (!(process.env.START_BLOCK ?? '').trim()) process.env.START_BLOCK = launch.block;
+    process.env.TOKEN_MINT = launch.mint;
   }
   await run();
 }
 
 async function run(): Promise<void> {
   const config = loadConfig();
-  const { chain, client } = await connect(config.rpcUrls, config.explorerUrl);
+  const chain = new Chain(config.rpcUrls);
+  const stonkfun = new StonkFun(config.stonkfunUrl);
 
-  // Transactions go out through Montra's RPC, which gets them to Elysium's sequencer.
-  const sender = config.privateKey
-    ? new Sender({
-        account: privateKeyToAccount(config.privateKey),
-        chain,
-        sendUrl: config.sendRpcUrl,
-        fallbackUrl: config.sendFallbackRpcUrl || null,
-      })
-    : null;
+  // The coin's record on StonkFun. Right after a launch it can take a moment to appear.
+  let token = await stonkfun.token(config.mint).catch(() => null);
+  for (let i = 0; i < 30 && !token; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    token = await stonkfun.token(config.mint).catch(() => null);
+  }
+  if (!token) throw new Error(`StonkFun does not list ${config.mint}. Is TOKEN_MINT right?`);
+  if (token.quoteMint !== WSOL_MINT) throw new Error(`${token.symbol} is paired with ${token.quoteSymbol}, and this engine only pulses coins paired with SOL.`);
+  if (token.feeModel !== 'standard') {
+    log.warn(`${token.symbol} was launched as "${token.feeModel}": StonkFun pays its creator nothing, so there will be no fees to pulse with.`);
+  }
 
-  const contracts = await resolveContracts(client, config.registry);
-  const pool = await findPool(client, contracts, config.token, config.startBlock, config.poolId);
-  const [name, symbol] = await Promise.all([
-    client.readContract({ address: config.token, abi: tokenAbi, functionName: 'name' }),
-    client.readContract({ address: config.token, abi: tokenAbi, functionName: 'symbol' }),
-  ]);
+  const mintAccount = await chain.read((c) => c.getAccountInfo(new PublicKey(config.mint), 'confirmed'));
+  if (!mintAccount) throw new Error(`The mint ${config.mint} does not exist on Solana.`);
+  const tokenProgram = mintAccount.owner.toBase58();
 
   log.info('starting', {
     mode: config.dryRun ? 'dry run' : 'LIVE',
-    token: config.token,
-    symbol,
-    poolId: pool.launch.poolId,
-    launchBlock: pool.launch.block,
-    creator: pool.launch.creator,
+    mint: config.mint,
+    symbol: token.symbol,
+    pool: token.pool,
+    creator: token.creator,
+    feeModel: token.feeModel,
     engineWallet: config.engineAddress,
     devWallet: config.devWallet,
     intervalSec: config.intervalSec,
     sharePct: config.sharePct,
+    rpc: chain.hosts,
   });
-  if (!config.devWallet) log.warn('DEV_WALLET is not set: the dev share stays in the engine wallet until it is.');
 
-  const store = await Store.open(config.dataDir, config.token);
-  const market = new Market(client, config.token);
+  const store = await Store.open(config.dataDir, config.mint);
+  const market = new Market(chain, stonkfun, config.mint);
   await market.start();
 
-  const indexer = new Indexer({
-    client,
-    pool,
-    poolManager: contracts.poolManager,
-    store,
+  const source = new PoolTrades({
     market,
+    mint: config.mint,
     engineAddress: config.engineAddress,
+    lastKeptAt: () => store.state.index.trades.at(-1)?.t ?? 0,
   });
-  indexer.start();
+  const trades = new Trades({ chain, market, store, mint: config.mint, engineAddress: config.engineAddress, source });
+  trades.start();
 
-  // A pulse's own burn, told apart from any other burn by its transaction.
-  let pulseBurns = new Set<string>();
-  let pulseBurnsAt = -1;
-  const isPulseBurn = (tx: string): boolean => {
-    if (pulseBurnsAt !== store.state.pulseSeq) {
-      pulseBurns = new Set(store.state.pulses.map((p) => p.burnTx).filter((hash): hash is string => hash !== null));
-      pulseBurnsAt = store.state.pulseSeq;
-    }
-    return pulseBurns.has(tx) || tx === store.state.ledger.inFlight?.hash;
+  // Whose transfers count as creator fees: FEE_SENDERS when set, otherwise StonkFun's fee wallet,
+  // the known one and the one its on-chain record names now, in case it ever changes.
+  const fixedSenders = (process.env.FEE_SENDERS ?? '').trim() !== '';
+  let feeSenders = readFeeSenders();
+  const fees = new Fees({ chain, store, wallet: config.engineAddress, since: token.createdAt, senders: feeSenders });
+  const refreshSenders = async (): Promise<void> => {
+    if (fixedSenders) return;
+    const current = await discoverFeeSender(chain, config.stonkfunUrl);
+    if (!current || feeSenders.includes(current)) return;
+    log.warn('StonkFun names a new fee wallet; its transfers count as creator fees from now on', { wallet: current });
+    feeSenders = [...feeSenders, current];
+    fees.senders = feeSenders;
   };
-
-  const burns = new Burns({
-    client,
-    token: config.token,
-    // The engine wallet is watched too: it may be the dev wallet. Its pulse burns are told apart by their transaction.
-    wallets: burnWallets([pool.launch.creator, config.devWallet, ...config.extraBurnWallets], null),
-    launchBlock: pool.launch.block,
-    store,
-    isPulseBurn,
-  });
-  burns.start();
-
-  const engine = new Engine({ config, client, sender, pool, router: contracts.router, lens: contracts.lens, store });
+  await refreshSenders();
+  const sendersTimer = setInterval(() => void refreshSenders(), 30 * 60_000);
+  const buyer = new Buyer({ chain, mint: config.mint, tokenProgram, priorityFee: config.priorityFee, slippagePct: config.slippagePct });
+  const engine = new Engine({ config, chain, store, market, fees, buyer, creator: token.creator, tokenProgram });
   await engine.start();
 
-  // Burns by the project's wallets that are not a pulse's own burn. The watcher leaves those out already;
-  // this also covers one it stored a moment before its pulse was recorded.
-  const ownBurns = (): typeof store.state.burns.items => store.state.burns.items.filter((burn) => !isPulseBurn(burn.tx));
-  if (config.devWallet && config.engineAddress && config.devWallet.toLowerCase() === config.engineAddress.toLowerCase()) {
-    log.info('the dev wallet is the engine wallet: the dev share stays in it and nothing is forwarded');
-  }
-
-  const supply0 = Number(formatEther(pool.launch.supply));
+  const supply0 = 1_000_000_000;
   const snapshot = (): Snapshot => {
     const state = store.state;
-    const wei = (value: string | bigint): number => Number(formatEther(BigInt(value)));
+    const lamports = (value: string | bigint): number => toSol(BigInt(value));
+    const live = market.token ?? token;
     return {
       now: Math.floor(Date.now() / 1000),
       dryRun: config.dryRun,
       armed: engine.blocker === null,
-      syncing: indexer.syncing,
-      chain: 'Elysium',
-      launchpad: 'Montra',
-      token: config.token,
-      name: name.trim(),
-      symbol: symbol.trim(),
-      poolId: pool.launch.poolId,
+      syncing: trades.syncing,
+      chain: 'Solana',
+      launchpad: 'StonkFun',
+      quoteSymbol: 'SOL',
+      graduated: live.graduated,
+      curveProgress: live.curveProgress,
+      token: config.mint,
+      name: live.name.trim(),
+      symbol: live.symbol.trim(),
+      poolId: live.graduatedPool ?? live.pool,
       wallet: config.engineAddress,
-      feeRecipient: engine.feeRecipient,
+      feeRecipient: token.creator,
       rules: {
         intervalSec: config.intervalSec,
-        minBuy: wei(config.minBuy),
-        gasReserve: wei(config.gasReserve),
+        minBuy: toSol(config.minBuy),
+        gasReserve: toSol(config.reserve),
         slippagePct: config.slippagePct,
       },
-      priceQuote: indexer.priceQuote,
+      priceQuote: market.priceQuote,
       usdPerQuote: market.usdPerQuote,
       supply0,
       supply: market.supply || supply0,
-      dead: market.dead,
+      dead: 0,
       marketUpdatedAt: market.updatedAt,
-      burns: ownBurns(),
-      escrow: wei(state.ledger.escrow),
-      accruing: wei(splitClaim(engine.pending, config.sharePct).toPulse),
+      burns: state.burns.items,
+      escrow: lamports(state.ledger.escrow),
+      accruing: toSol(splitClaim(engine.pending, config.sharePct).toPulse),
       nextPulseAt: engine.nextPulseAt,
       pulsesRun: state.totals.pulsesRun,
       totalSpent: state.totals.totalSpent,
       totalBurned: state.totals.totalBurned,
       lastPulse: state.pulses.at(-1) ?? null,
       links: {
-        buy: `${config.montraUrl}/token/${config.token}`,
-        explorer: `${config.explorerUrl}/address/${config.token}`,
-        wallet: config.engineAddress ? `${config.explorerUrl}/address/${config.engineAddress}` : '',
+        buy: stonkfun.tokenUrl(config.mint),
+        explorer: `${config.explorerUrl}/token/${config.mint}`,
+        wallet: config.engineAddress ? `${config.explorerUrl}/account/${config.engineAddress}` : '',
         tx: `${config.explorerUrl}/tx/`,
       },
     };
@@ -166,32 +155,40 @@ async function run(): Promise<void> {
     health: () => ({
       ok: true,
       mode: config.dryRun ? 'dry-run' : 'live',
+      chain: 'Solana',
       // Real pulses run only while armed. `blocker` says what is missing.
       armed: engine.blocker === null,
       blocker: engine.blocker,
-      token: config.token,
-      symbol: symbol.trim(),
+      token: config.mint,
+      symbol: (market.token ?? token).symbol,
+      feeModel: token.feeModel,
+      graduated: (market.token ?? token).graduated,
       engineWallet: config.engineAddress,
-      feeRecipient: engine.feeRecipient,
-      engineHype: Number(formatEther(engine.balance)),
-      claimableHype: Number(formatEther(engine.claimable)),
-      buyFeePct: engine.buyFeePct,
-      syncing: indexer.syncing,
-      indexedBlock: store.state.index.lastBlock,
-      headBlock: String(indexer.headBlock),
+      feeRecipient: token.creator,
+      engineSol: toSol(engine.balance),
+      feeSenders,
+      feesSeenSol: toSol(BigInt(store.state.fees.total)),
+      feesWaitingSol: toSol(engine.pending),
+      escrowSol: toSol(BigInt(store.state.ledger.escrow)),
+      toBurn: store.state.ledger.toBurn,
+      priceUsd: market.priceUsd,
+      solUsd: market.usdPerQuote,
+      syncing: trades.syncing,
+      trades: store.state.index.trades.length,
       nextPulseAt: engine.nextPulseAt,
       lastPulse: store.state.pulses.at(-1)?.status ?? null,
       lastPulseNote: store.state.pulses.at(-1)?.note ?? null,
-      lastSend: sender?.last ?? null,
-      inFlight: store.state.ledger.inFlight ?? null,
+      lastSend: chain.last,
+      inFlight: store.state.ledger.inFlight,
+      rpc: chain.hosts,
     }),
   });
 
   const shutdown = async (signal: string): Promise<void> => {
     log.info(`${signal}: stopping`);
     engine.stop();
-    indexer.stop();
-    burns.stop();
+    clearInterval(sendersTimer);
+    trades.stop();
     market.stop();
     server.close();
     await store.flush();

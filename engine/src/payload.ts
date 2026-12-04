@@ -17,6 +17,12 @@ export interface Snapshot {
   syncing: boolean;
   chain: string;
   launchpad: string;
+  /** What the coin trades against: SOL. */
+  quoteSymbol: string;
+  /** False while the coin is still on its launch curve. */
+  graduated: boolean;
+  /** How full the launch curve is, 0 to 1. */
+  curveProgress: number;
   token: string;
   name: string;
   symbol: string;
@@ -35,7 +41,7 @@ export interface Snapshot {
   /** Burns by the project's own wallets outside the pulses, oldest first. */
   burns: BurnRecord[];
 
-  /** HYPE: pulse money held by the engine, and the pulse's share of the fees still on Montra. */
+  /** SOL: pulse money held by the engine, and the pulse's share of fees seen but not booked yet. */
   escrow: number;
   accruing: number;
 
@@ -66,10 +72,10 @@ export function tokenPayload(s: Snapshot): Record<string, unknown> {
     poolId: s.poolId,
     wallet: s.wallet,
     feeRecipient: s.feeRecipient,
-    quoteSymbol: 'HYPE',
+    quoteSymbol: s.quoteSymbol,
     rules: s.rules,
-    graduated: true,
-    curveProgress: 1,
+    graduated: s.graduated,
+    curveProgress: s.curveProgress,
 
     priceQuote: s.priceQuote,
     priceUsd,

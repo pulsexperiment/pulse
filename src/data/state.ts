@@ -2,7 +2,7 @@ import { config } from '../config';
 import type { State } from '../types';
 
 export function explorerAddress(address: string): string {
-  return address ? `${config.links.explorer}/address/${address}` : '';
+  return address ? `${config.links.explorer}/account/${address}` : '';
 }
 
 export function emptyState(demo: boolean): State {

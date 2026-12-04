@@ -26,14 +26,17 @@ const snapshot: Snapshot = {
   dryRun: false,
   armed: true,
   syncing: false,
-  chain: 'Elysium',
-  launchpad: 'Montra',
-  token: '0xtoken',
+  chain: 'Solana',
+  launchpad: 'StonkFun',
+  quoteSymbol: 'SOL',
+  graduated: false,
+  curveProgress: 0.4,
+  token: 'mint',
   name: 'PULSE',
   symbol: 'PULSE',
-  poolId: '0xpool',
-  wallet: '0xengine',
-  feeRecipient: '0xengine',
+  poolId: 'pool',
+  wallet: 'engine',
+  feeRecipient: 'engine',
   rules: { intervalSec: 300, minBuy: 0.05, gasReserve: 0.1, slippagePct: 5 },
   priceQuote: 0.000001,
   usdPerQuote: 40,
@@ -106,8 +109,8 @@ describe('burns outside the pulses', () => {
   });
 
   it('carries why a pulse rolled over', () => {
-    const [row] = pulsesPayload([{ ...pulse(1, 'rolled'), reason: 'launch-fee', note: 'waits' }]);
-    assert.equal(row.reason, 'launch-fee');
+    const [row] = pulsesPayload([{ ...pulse(1, 'rolled'), reason: 'in-flight', note: 'waits' }]);
+    assert.equal(row.reason, 'in-flight');
   });
 });
 

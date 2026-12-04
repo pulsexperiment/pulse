@@ -4,16 +4,16 @@ export interface Pulse {
   /** Unix seconds. */
   t: number;
   status: 'burned' | 'rolled' | 'failed';
-  /** Fees (HYPE) that were available when the pulse ran. */
+  /** Fees (SOL) that were available when the pulse ran. */
   pot: number;
-  /** Quote asset (HYPE) spent on the buy. */
+  /** Quote asset (SOL) spent on the buy. */
   spent: number;
   tokensBurned: number;
   claimTx: string | null;
   buyTx: string | null;
   burnTx: string | null;
   note: string | null;
-  /** Why a pulse rolled over, when the engine says: 'launch-fee', 'in-flight', 'below-minimum', 'gas-reserve'. */
+  /** Why a pulse rolled over, when the engine says: 'in-flight', 'below-minimum', 'gas-reserve'. */
   reason: string | null;
 }
 
@@ -32,7 +32,7 @@ export interface Trade {
   id: string;
   t: number;
   side: 'buy' | 'sell';
-  /** Size in the quote asset (HYPE). */
+  /** Size in the quote asset (SOL). */
   quote: number;
   tokens: number;
   wallet: string;
@@ -43,7 +43,7 @@ export interface ChartPoint {
   t: number;
   /** Price in USD. */
   c: number;
-  /** Trade size in the quote asset (HYPE), for the volume bars. */
+  /** Trade size in the quote asset (SOL), for the volume bars. */
   q?: number;
 }
 

@@ -1,11 +1,15 @@
 /**
  * The money rules of a pulse, as plain functions with no I/O, so they can be
- * tested on their own. All amounts are wei of HYPE.
+ * tested on their own. All amounts are lamports of SOL.
  *
  * The engine keeps a small ledger next to its wallet balance:
- *   escrow   pulse money that was claimed but not spent yet
- *   devHeld  the dev share that was claimed but not forwarded yet
- * The gas reserve is never spent, by the pulse or by the dev forward.
+ *   escrow   pulse money that came in and was not spent yet
+ *   devHeld  the dev share that came in and was not forwarded yet
+ * The fee reserve is never spent, by the pulse or by the dev forward.
+ *
+ * On StonkFun creator fees reach the wallet by themselves, so "claimable"
+ * below is the fees that arrived since the last pulse: already in the wallet,
+ * not yet in the ledger.
  */
 
 const BPS = 10_000n;
@@ -36,12 +40,12 @@ export function spendAmount(escrow: bigint, devHeld: bigint, balance: bigint, ga
 
 /**
  * True when a buy was turned down because the price moved since its quote:
- * Montra's router refuses a buy that would deliver less than its minimum
- * (TooLittleReceived, selector 0x4e86d23a). Such a buy cost nothing and
- * changed nothing, so it can be quoted again and retried.
+ * the pool refuses a buy that would deliver less than its minimum. Such a buy
+ * cost only its network fee and changed nothing else, so it can be quoted
+ * again and retried.
  */
 export function priceMoved(message: string): boolean {
-  return /TooLittleReceived|4e86d23a|too little received/i.test(message);
+  return /slippage|ExceededSlippage|TooLittleOutput|too little (output|received)|minimum amount out|0x1771\b/i.test(message);
 }
 
 /** Smallest acceptable output for a quoted buy. */
@@ -50,11 +54,11 @@ export function minAmountOut(quoted: bigint, slippagePct: number): bigint {
 }
 
 export interface PlanInput {
-  /** Creator fees waiting on Montra right now. */
+  /** Creator fees that arrived since the last pulse and are not in the ledger yet. */
   claimable: bigint;
   escrow: bigint;
   devHeld: bigint;
-  /** Engine wallet balance before the pulse. Null skips the wallet checks (dry run without a wallet). */
+  /** Engine wallet balance without `claimable`. Null skips the wallet checks (dry run without a wallet). */
   balance: bigint | null;
   sharePct: number;
   minBuy: bigint;
@@ -63,10 +67,11 @@ export interface PlanInput {
 }
 
 export interface Plan {
+  /** True when new fees were booked into the ledger. */
   claim: boolean;
-  /** The pulse's part of the claim. */
+  /** The pulse's part of the new fees. */
   toPulse: bigint;
-  /** The dev wallet's part of the claim. */
+  /** The dev wallet's part of the new fees. */
   toDev: bigint;
   forwardDev: bigint;
   spend: bigint;
@@ -78,33 +83,12 @@ export interface Plan {
 }
 
 /**
- * Decides one pulse. Fees are only claimed when the pulse's share, plus any
- * escrow, reaches the minimum; until then they wait on Montra.
+ * Decides one pulse. The fees that came in are split and booked either way;
+ * a buy happens once the pulse's money reaches the minimum.
  */
 export function planPulse(input: PlanInput): Plan {
   const { toPulse, toDev } = splitClaim(input.claimable, input.sharePct);
   const pulseMoney = input.escrow + toPulse;
-
-  if (pulseMoney < input.minBuy) {
-    const forwardDev =
-      input.balance === null
-        ? input.hasDevWallet
-          ? input.devHeld
-          : 0n
-        : forwardAmount(input.devHeld, input.balance, input.gasReserve, input.hasDevWallet);
-    return {
-      claim: false,
-      toPulse: 0n,
-      toDev: 0n,
-      forwardDev,
-      spend: 0n,
-      escrowAfter: input.escrow,
-      devHeldAfter: input.devHeld - forwardDev,
-      status: 'rolled',
-      reason: 'below-minimum',
-    };
-  }
-
   const claim = input.claimable > 0n;
   const devTotal = input.devHeld + toDev;
   let forwardDev = input.hasDevWallet ? devTotal : 0n;
@@ -117,6 +101,21 @@ export function planPulse(input: PlanInput): Plan {
   }
 
   const devHeldAfter = devTotal - forwardDev;
+  if (pulseMoney < input.minBuy) {
+    // Too little for a buy. The fees are in the wallet already, so they are booked and wait in the ledger.
+    return {
+      claim,
+      toPulse,
+      toDev,
+      forwardDev,
+      spend: 0n,
+      escrowAfter: pulseMoney,
+      devHeldAfter,
+      status: 'rolled',
+      reason: 'below-minimum',
+    };
+  }
+
   if (spend < input.minBuy) {
     return {
       claim,
@@ -149,8 +148,10 @@ export type Blocker = 'no-key' | 'not-fee-recipient' | 'no-gas';
 
 /**
  * Whether real pulses can run, and if not, why. The engine is armed when it
- * has its key, Montra pays the pool's creator fees to that wallet, and the
- * wallet can pay for gas. A dry run sends nothing, so nothing blocks it.
+ * has its key, its wallet is the one StonkFun pays the coin's creator fees to
+ * (the wallet that launched it), and the wallet can pay network fees. A dry
+ * run sends nothing, so nothing blocks it. Solana addresses are case
+ * sensitive, so they are compared exactly.
  */
 export function armBlocker(input: {
   dryRun: boolean;
@@ -161,7 +162,7 @@ export function armBlocker(input: {
 }): Blocker | null {
   if (input.dryRun) return null;
   if (!input.engine) return 'no-key';
-  if (!input.feeRecipient || input.feeRecipient.toLowerCase() !== input.engine.toLowerCase()) return 'not-fee-recipient';
+  if (!input.feeRecipient || input.feeRecipient !== input.engine) return 'not-fee-recipient';
   if (input.balance < input.minGas) return 'no-gas';
   return null;
 }

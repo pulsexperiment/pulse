@@ -6,9 +6,9 @@
     <title>PULSE · every 5 min a new PULSE into the chart</title>
     <meta
       name="description"
-      content="$PULSE. Every 5 minutes half of the creator fees become one buy into the chart, a fresh green candle, and the tokens get burned. Every pulse = less $PULSE. On Montra, Elysium."
+      content="$PULSE. Every 5 minutes half of the creator fees become one buy into the chart, a fresh green candle, and the tokens get burned. Every pulse = less $PULSE. On StonkFun, Solana."
     />
-    <meta name="theme-color" content="#01141a" />
+    <meta name="theme-color" content="#071013" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
@@ -42,7 +42,7 @@
           <a href="#launchpad" data-feature="launchpad">Launchpad</a>
         </nav>
         <div class="right">
-          <a class="pill ghost small hide-sm" data-link="montra">Montra · Elysium</a>
+          <a class="pill ghost small hide-sm" data-link="venue">StonkFun · Solana</a>
           <a class="pill hot small" data-link="buy">Buy $PULSE <span class="arr">↗</span></a>
         </div>
       </div>
@@ -53,7 +53,7 @@
         <div class="sea" aria-hidden="true"><i></i><i></i><i></i></div>
         <div>
           <div class="eyebrow">
-            <span class="chip dark">$PULSE · Montra, Elysium</span>
+            <span class="chip dark">$PULSE · StonkFun, Solana</span>
             <span class="chip" id="badge"><span class="dot" id="badge-dot"></span><span id="badge-text">live · real burns</span></span>
           </div>
           <h1><span class="ln">Every 5 min</span><span class="ln">a new PULSE</span><span class="ln serif">into the chart.</span></h1>
@@ -82,7 +82,7 @@
           <div class="track"><i id="clock-fill"></i></div>
         </div>
         <div class="row">
-          <div><b><span data-b="pot">–</span> HYPE</b><small>fuel for the next pulse</small></div>
+          <div><b><span data-b="pot">–</span> SOL</b><small>fuel for the next pulse</small></div>
           <div><b data-b="last-big">–</b><small data-b="last-sub">last pulse</small></div>
         </div>
       </div>
@@ -92,7 +92,7 @@
       <div class="grid four kpis">
         <div class="kpi hot"><div class="sea" aria-hidden="true"><i></i><i></i><i></i></div><b data-b="burned">–</b><small>$PULSE burned for good</small></div>
         <div class="kpi coal"><b data-b="burned-pct">–</b><small>of all $PULSE gone forever</small></div>
-        <div class="kpi"><b><span data-b="spent">–</span> HYPE</b><small><span data-b="spent-usd"></span> pulsed into the chart</small></div>
+        <div class="kpi"><b><span data-b="spent">–</span> SOL</b><small><span data-b="spent-usd"></span> pulsed into the chart</small></div>
         <div class="kpi"><b data-b="runs">–</b><small>pulses so far</small></div>
       </div>
 
@@ -101,7 +101,7 @@
           <div>
             <div class="big"><span data-b="mcap">–</span><span class="cur">mcap</span></div>
             <div class="under">
-              <span data-b="price">–</span> per $PULSE · real mcap after burns <b data-b="real-mcap">–</b> · HYPE
+              <span data-b="price">–</span> per $PULSE · real mcap after burns <b data-b="real-mcap">–</b> · SOL
               <span data-b="quote-usd">–</span> · updated <span data-b="updated">–</span>
             </div>
           </div>
@@ -119,16 +119,15 @@
           </div>
         </div>
         <div class="fees">
-          <span class="chip hot">claimed, waiting <b><span data-b="escrow">0</span> HYPE</b><span data-b="escrow-usd"></span></span>
-          <span class="chip">accruing in the pool <b><span data-b="accruing">0</span> HYPE</b></span>
+          <span class="chip hot">fees in, waiting <b><span data-b="escrow">0</span> SOL</b><span data-b="escrow-usd"></span></span>
           <span class="chip amber">next pulse ≈ 🔥 <span data-b="est">0</span> $PULSE</span>
           <span class="chip">supply <b data-b="supply">–</b> / <span data-b="supply0">1B</span></span>
-          <span class="chip" data-b="venue">Montra pool, Uniswap v4</span>
+          <span class="chip" data-b="venue">StonkFun curve, Raydium</span>
         </div>
         <div class="chart" id="chart-wrap">
           <div class="chart-host" id="chart" role="img" aria-label="Candlestick chart of $PULSE with every pulse marked"></div>
           <div class="chart-legend mono" id="chart-legend" aria-live="off"></div>
-          <div class="chart-empty" id="chart-empty" hidden>The chart starts with the first trade on Montra.</div>
+          <div class="chart-empty" id="chart-empty" hidden>The chart starts with the first trade on StonkFun.</div>
         </div>
         <div class="legend">
           <div><span><i class="c"></i>$PULSE price</span><span><i class="b"></i>a pulse: one buy, burned</span></div>
@@ -143,31 +142,31 @@
         <p class="lead">No staking. No claiming. Fees become pulses. Pulses become burns.</p>
         <div class="how">
           <div class="tile"><div class="n">1</div><b>Fees stack up</b><p>Every trade of $PULSE pays fees to the creator. Nobody touches them. They pile up until the next pulse.</p></div>
-          <div class="tile"><div class="n">2</div><b>Every <span data-b="interval">5 min</span></b><p>The clock hits zero. The engine claims the fees and loads the pulse.</p></div>
-          <div class="tile"><div class="n">3</div><b>PULSE</b><p>The HYPE goes into <b>one buy of $PULSE</b>. One green candle into the chart, on the clock.</p></div>
+          <div class="tile"><div class="n">2</div><b>Every <span data-b="interval">5 min</span></b><p>The clock hits zero. The engine takes the fees that came in and loads the pulse.</p></div>
+          <div class="tile"><div class="n">3</div><b>PULSE</b><p>The SOL goes into <b>one buy of $PULSE</b>. One green candle into the chart, on the clock.</p></div>
           <div class="tile"><div class="n">4</div><b>Burned</b><p>The $PULSE the pulse just bought is <b>burned</b> right away. Supply drops. Nobody can ever sell it.</p></div>
         </div>
       </section>
 
       <section class="card" id="rules">
         <h2>The rules of PULSE</h2>
-        <p class="lead">Simple. Every number is live from the engine. Every pulse leaves three transactions on the explorer: claim, buy, burn.</p>
+        <p class="lead">Simple. Every number is live from the engine. Every pulse leaves its buy and its burn on the explorer.</p>
         <div class="rules">
           <ol>
             <li><b>On the clock</b><span>A pulse fires every <span data-b="interval">5 min</span>. Always. Nobody can time it, everybody can see it coming.</span></li>
-            <li><b>Fed by fees</b><span>Half of the creator fees Montra pays on $PULSE trades go into every pulse. The other half goes to the dev wallet.</span></li>
-            <li><b>One buy</b><span>The pulse's HYPE becomes one buy of $PULSE in its Uniswap v4 pool on Montra. The wallet always keeps <span data-b="gas">0.1</span> HYPE back for gas.</span></li>
+            <li><b>Fed by fees</b><span>Half of the creator fees StonkFun pays on $PULSE trades go into every pulse. The other half goes to the dev wallet.</span></li>
+            <li><b>One buy</b><span>The pulse's SOL becomes one buy of $PULSE in its pool on Raydium. The wallet always keeps <span data-b="gas">0.02</span> SOL back for network fees.</span></li>
             <li><b>Burned</b><span>What the pulse bought is burned on chain. Supply goes down on the explorer. Nothing sits in a wallet.</span></li>
-            <li><b>Small fees wait</b><span>Under <span data-b="min-buy">0.05</span> HYPE? It waits and joins the next pulse. A failed pulse retries on the next one.</span></li>
+            <li><b>Small fees wait</b><span>Under <span data-b="min-buy">0.01</span> SOL? It waits and joins the next pulse. A failed pulse retries on the next one.</span></li>
           </ol>
           <div class="payout">
             <h3>The engine</h3>
             <div class="line"><span>Pulse every</span><b data-b="interval">5 min</b></div>
-            <div class="line"><span>Minimum pulse</span><b><span data-b="min-buy">0.05</span> HYPE</b></div>
-            <div class="line"><span>Gas reserve</span><b><span data-b="gas">0.1</span> HYPE</b></div>
+            <div class="line"><span>Minimum pulse</span><b><span data-b="min-buy">0.01</span> SOL</b></div>
+            <div class="line"><span>Fee reserve</span><b><span data-b="gas">0.02</span> SOL</b></div>
             <div class="line"><span>Slippage</span><b><span data-b="slip">5</span>%</b></div>
             <div class="ex">
-              Engine wallet <a class="mono" data-link="wallet" data-b="wallet">set at launch</a>. Every claim, buy
+              Engine wallet <a class="mono" data-link="wallet" data-b="wallet">set at launch</a>. Every buy
               and burn is signed from here. Check the supply on the <a data-link="explorer">explorer</a>.
               <span data-when-link="code" hidden>The engine's code is public on <a data-link="code">GitHub</a>.</span>
             </div>
@@ -194,7 +193,7 @@
           </div>
           <div class="tile">
             <h3>More coins on the pad = less $PULSE</h3>
-            <p>Connect a wallet, drop a logo, send the HYPE. Montra deploys it, the engine runs the pulses. Nothing to babysit. Each coin gets a live dashboard exactly like this one.</p>
+            <p>Connect a wallet, drop a logo, send the SOL. StonkFun deploys it, the engine runs the pulses. Nothing to babysit. Each coin gets a live dashboard exactly like this one.</p>
             <p>Every pulse of every coin buys $PULSE with 7% of its fees and burns it. Other people's coins fund the $PULSE burn.</p>
           </div>
         </div>
@@ -202,7 +201,7 @@
 
       <section class="card" id="pulses">
         <h2>Pulses</h2>
-        <p class="lead">Every 5 minutes: claim, buy, burn. Three transactions each, all on the explorer.</p>
+        <p class="lead">Every 5 minutes: one buy, then the burn. Both on the explorer.</p>
         <div class="rounds" id="log-list"></div>
       </section>
     </main>
@@ -210,12 +209,12 @@
     <footer>
       <div class="wrap">
         <p>
-          $PULSE on Montra, Elysium. A new pulse into the chart every 5 minutes.<br />
+          $PULSE on StonkFun, Solana. A new pulse into the chart every 5 minutes.<br />
           Engine wallet <span class="mono" data-b="wallet-full">set at launch</span>. Nothing here is financial advice.
         </p>
         <nav class="links" aria-label="Links">
           <a class="pill small" data-link="explorer">Explorer</a>
-          <a class="pill small" data-link="montra">Montra</a>
+          <a class="pill small" data-link="venue">StonkFun</a>
           <a class="pill small" data-link="wallet">Engine wallet</a>
           <a class="pill small" data-link="x" hidden>X</a>
           <a class="pill small" data-link="code" hidden>GitHub</a>

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Claims the $PULSE creator fees on Montra every 5 minutes, buys $PULSE with the pulse share, burns it, and serves the numbers the site reads.",
+  "description": "Every 5 minutes, spends half of the $PULSE creator fees that StonkFun paid the engine wallet on one buy of $PULSE, burns what it bought, and serves the numbers the site reads.",
   "engines": {
     "node": ">=22.18"
   },
@@ -13,14 +13,12 @@
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "status": "node scripts/status.mjs",
-    "golive": "node scripts/golive.mjs",
-    "forktest": "node scripts/forktest.ts",
-    "forkplay": "node scripts/forkplay.ts",
-    "forkwallet": "node scripts/forkwallet.ts",
-    "forklaunch": "node scripts/forklaunch.ts"
+    "golive": "node scripts/golive.mjs"
   },
   "dependencies": {
-    "viem": "^2.58.8"
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "bs58": "^6.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

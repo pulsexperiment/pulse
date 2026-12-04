@@ -10,11 +10,10 @@ const trimSlash = (url: string): string => url.replace(/\/+$/, '');
 export const config = {
   name: 'PULSE',
   symbol: 'PULSE',
-  chain: 'Elysium',
-  chainId: 99901,
-  launchpad: 'Montra',
-  /** Gas and quote asset on Elysium. */
-  quote: 'HYPE',
+  chain: 'Solana',
+  launchpad: 'StonkFun',
+  /** What $PULSE trades against, and what pays the network fees. */
+  quote: 'SOL',
 
   /** Base URL of the engine API. Empty means the site runs on simulated data. */
   apiBase: trimSlash(read('VITE_API_BASE')),
@@ -24,18 +23,18 @@ export const config = {
   links: {
     buy: read('VITE_BUY_URL'),
     pad: trimSlash(read('VITE_PAD_URL')),
-    montra: read('VITE_MONTRA_URL', 'https://montramarkets.xyz'),
+    venue: read('VITE_VENUE_URL', 'https://stonkfun.xyz'),
     x: read('VITE_X_URL'),
     /** The public repository with this site and the engine. */
     code: read('VITE_CODE_URL'),
-    explorer: trimSlash(read('VITE_EXPLORER_URL', 'https://elysium.kinetiq.xyz')),
+    explorer: trimSlash(read('VITE_EXPLORER_URL', 'https://solscan.io')),
   },
 
   /** Engine defaults. The live API overrides these with the engine's own values. */
   rules: {
     intervalSec: 300,
-    minBuy: 0.05,
-    gasReserve: 0.1,
+    minBuy: 0.01,
+    gasReserve: 0.02,
     slippagePct: 5,
   },
 

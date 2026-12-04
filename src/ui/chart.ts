@@ -34,18 +34,18 @@ interface Bar {
   high: number;
   low: number;
   close: number;
-  /** HYPE traded in the candle. */
+  /** SOL traded in the candle. */
   volume: number;
   ours: ChartPulse[];
 }
 
-const UP = '#22b35e';
-const DOWN = '#e5484d';
-const UP_VOLUME = 'rgba(34, 179, 94, 0.22)';
-const DOWN_VOLUME = 'rgba(229, 72, 77, 0.22)';
-const GRID = 'rgba(17, 17, 17, 0.05)';
-const AXIS = 'rgba(17, 17, 17, 0.1)';
-const TEXT = '#8a8a8a';
+const UP = '#39d6a3';
+const DOWN = '#fb7185';
+const UP_VOLUME = 'rgba(57, 214, 163, 0.24)';
+const DOWN_VOLUME = 'rgba(251, 113, 133, 0.24)';
+const GRID = 'rgba(164, 197, 207, 0.07)';
+const AXIS = 'rgba(164, 197, 207, 0.16)';
+const TEXT = '#86a0a8';
 /** Candles shown when the chart first opens or the candle length changes. */
 const START_BARS = 90;
 
@@ -103,7 +103,7 @@ export function initChart(): Chart {
   const host = $('chart');
   const legend = $('chart-legend');
   const intervals = $('ranges');
-  const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#19a3cf';
+  const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8fc4d6';
 
   const chart = createChart(host, {
     autoSize: true,
@@ -138,8 +138,8 @@ export function initChart(): Chart {
     },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: 'rgba(17, 17, 17, 0.25)', style: LineStyle.Dashed, labelBackgroundColor: '#111111' },
-      horzLine: { color: 'rgba(17, 17, 17, 0.25)', style: LineStyle.Dashed, labelBackgroundColor: '#111111' },
+      vertLine: { color: 'rgba(164, 197, 207, 0.34)', style: LineStyle.Dashed, labelBackgroundColor: '#21404b' },
+      horzLine: { color: 'rgba(164, 197, 207, 0.34)', style: LineStyle.Dashed, labelBackgroundColor: '#21404b' },
     },
     // The page scrolls with the wheel; the chart moves by dragging and zooms by pinch, axis drag or buttons.
     handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },

@@ -1,0 +1,283 @@
+/*
+ * StonkFun's look on the same layout. Loaded after site.css, so it only has to say what differs:
+ * a near-black teal ground, dark slabs with one soft line, steel blue for what you press,
+ * mint for what went up, Sora for words and Geist Mono for numbers. The corners are
+ * StonkFun's slab: two round, two tight.
+ */
+
+:root {
+  --bg: #071013;
+  --page-ink: #f3f8f8;
+  --page-dim: #86a0a8;
+  --panel: #102127;
+  --panel-line: rgba(164, 197, 207, 0.14);
+  --card: #102127;
+  --tile: #192f37;
+  --tile2: rgba(164, 197, 207, 0.08);
+  --ink: #f3f8f8;
+  --muted: #9bb6be;
+  --hair: rgba(164, 197, 207, 0.14);
+
+  --pulse: #69aac1;
+  --pulse-deep: #84bdd0;
+  --pulse-soft: rgba(105, 170, 193, 0.2);
+  --pulse-pale: rgba(105, 170, 193, 0.1);
+  --coal: #071013;
+  --coal-2: #0b181c;
+  --cyan: #8fc4d6;
+  --on-coal: #d3e2e6;
+  --on-coal-dim: #86a0a8;
+  --accent: #8fc4d6;
+  --lift: #21404b;
+
+  --green: #39d6a3;
+  --amber: #f5b84a;
+  --red: #fb7185;
+
+  --r: 30px 8px 30px 8px;
+  --r2: 22px 6px 22px 6px;
+  --r3: 13px 4px 13px 4px;
+  --shadow: 0 0 0 1px rgba(164, 197, 207, 0.1), 0 24px 48px -28px rgba(2, 6, 7, 0.8);
+  --glow: 0 0 0 1px rgba(143, 196, 214, 0.34), 0 26px 60px -24px rgba(105, 170, 193, 0.34);
+
+  --sans: 'Sora Variable', Sora, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --serif: var(--sans);
+}
+
+/* One family: the line that used to be set in a serif is now the same face, lighter, in mint. */
+.serif {
+  font-style: normal;
+  font-weight: 300;
+}
+
+.nav {
+  background: rgba(7, 16, 19, 0.78);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* What you press: StonkFun's quiet glass pill, and steel blue for the one that matters. */
+.pill {
+  border: 0.8px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.086);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.pill.hot,
+.hero .pill.hot {
+  border-color: transparent;
+  background: var(--pulse);
+  color: var(--coal);
+  font-weight: 600;
+}
+
+.pill.hot:hover,
+.hero .pill.hot:hover {
+  background: var(--pulse-deep);
+}
+
+.pill.ghost,
+.hero .pill.ghost,
+.nav .pill.ghost {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pill.ghost:hover,
+.hero .pill.ghost:hover,
+.nav .pill.ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tabs {
+  border: 0.8px solid rgba(255, 255, 255, 0.08);
+  background: rgba(16, 33, 39, 0.9);
+  box-shadow: none;
+}
+
+.tabs a.on {
+  color: var(--coal);
+}
+
+.slide-pill {
+  background: var(--pulse);
+}
+
+.chip.dark,
+.hero .chip.dark {
+  background: var(--lift);
+  color: var(--cyan);
+}
+
+.chip.amber {
+  background: rgba(245, 184, 74, 0.16);
+}
+
+.dot {
+  box-shadow: 0 0 0 0 rgba(57, 214, 163, 0.6);
+}
+
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(57, 214, 163, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(57, 214, 163, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(57, 214, 163, 0);
+  }
+}
+
+/* Hero: a dark slab like the rest, lit from the corner where the mark sits. */
+.hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(105, 170, 193, 0.22), transparent 60%),
+    radial-gradient(80% 70% at 0% 100%, rgba(57, 214, 163, 0.1), transparent 62%), var(--card);
+}
+
+.hero h1 {
+  font-size: clamp(40px, 6.1vw, 80px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.hero h1 .serif {
+  font-size: 1em;
+  letter-spacing: -0.045em;
+  color: var(--green);
+}
+
+.hero p {
+  color: var(--muted);
+}
+
+.hero p b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hero .chip {
+  background: rgba(164, 197, 207, 0.12);
+  color: var(--ink);
+}
+
+.hero .art img {
+  border-radius: 44px 12px 44px 12px;
+  box-shadow:
+    0 0 0 1px rgba(164, 197, 207, 0.16),
+    0 30px 60px -24px rgba(2, 6, 7, 0.8);
+}
+
+.hero .art .frame::after {
+  border-color: rgba(143, 196, 214, 0.4);
+  border-radius: 44px 12px 44px 12px;
+}
+
+.sea i:nth-child(1) {
+  --c: rgba(105, 170, 193, 0.07);
+}
+
+.sea i:nth-child(2) {
+  --c: rgba(105, 170, 193, 0.09);
+}
+
+.sea i:nth-child(3) {
+  --c: rgba(57, 214, 163, 0.07);
+}
+
+.sea.lines i:nth-child(1) {
+  --c: rgba(143, 196, 214, 0.14);
+}
+
+.sea.lines i:nth-child(2) {
+  --c: rgba(143, 196, 214, 0.1);
+}
+
+.sea.lines i:nth-child(3) {
+  --c: rgba(57, 214, 163, 0.08);
+}
+
+/* The clock counts in mint: it is the thing on the page that is about to go up. */
+.stage .clock {
+  color: var(--green);
+}
+
+.stage .track i {
+  background: linear-gradient(90deg, var(--pulse), var(--green));
+}
+
+.ticker::before {
+  background: linear-gradient(90deg, var(--card), transparent);
+}
+
+.ticker::after {
+  background: linear-gradient(-90deg, var(--card), transparent);
+}
+
+.ticker .item.buy {
+  background: rgba(57, 214, 163, 0.14);
+}
+
+.ticker .item.sell {
+  background: rgba(251, 113, 133, 0.14);
+}
+
+.ticker .item.pulse {
+  background: var(--pulse);
+  color: var(--coal);
+}
+
+.kpi.hot {
+  color: var(--coal);
+}
+
+.kpi.hot small {
+  color: rgba(7, 16, 19, 0.74);
+}
+
+.kpi.coal {
+  background: var(--tile);
+}
+
+.ranges button.is-on,
+.ranges button.is-on:hover {
+  color: var(--coal);
+}
+
+.chart,
+.chart-empty {
+  background: var(--coal-2);
+}
+
+.burnbar i {
+  background: linear-gradient(90deg, var(--pulse), var(--green));
+}
+
+.payout {
+  border: 1px solid var(--panel-line);
+}
+
+.toast {
+  border: 0.8px solid rgba(255, 255, 255, 0.1);
+  background: var(--lift);
+}
+
+@media (hover: hover) {
+  .pill.hot:hover {
+    box-shadow: 0 12px 30px -12px rgba(105, 170, 193, 0.6);
+  }
+
+  .hero .pill.hot:hover {
+    box-shadow: 0 14px 30px -14px rgba(105, 170, 193, 0.55);
+  }
+}

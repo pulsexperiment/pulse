@@ -9,11 +9,13 @@ import { join } from 'node:path';
 import { log } from './log.ts';
 import type { BurnRecord, Point, PulseRecord, Trade } from './types.ts';
 
+/** A transaction that was sent and whose result is not known yet. */
 export interface InFlight {
-  kind: 'claim' | 'dev' | 'buy' | 'burn';
-  hash: string;
-  nonce: number;
-  /** Wei of HYPE moved (dev, buy) or of $PULSE burned (burn); 0 for a claim, whose amount is read from its receipt. */
+  kind: 'dev' | 'buy' | 'burn';
+  signature: string;
+  /** After this block height the transaction can no longer land. */
+  lastValidBlockHeight: number;
+  /** Lamports moved (dev, buy) or raw $PULSE burned (burn). */
   amount: string;
   at: number;
 }
@@ -24,29 +26,35 @@ const KEEP_POINTS = 20_000;
 const KEEP_BURNS = 200;
 
 export interface State {
-  version: 1;
-  /** The token this state belongs to. A different token starts fresh. */
+  version: 2;
+  /** The mint this state belongs to. A different mint starts fresh. */
   token: string;
   pulseSeq: number;
   pulses: PulseRecord[];
   ledger: {
-    /** Wei of HYPE, as decimal strings. */
+    /** Lamports, as decimal strings. Pulse money that came in and has not been spent yet. */
     escrow: string;
+    /** The dev share that came in and has not been forwarded. */
     devHeld: string;
-    /** Dry runs claim nothing, so they remember what they pretended to claim. */
-    dryClaimed: string;
     /**
-     * $PULSE (wei, decimal string) the pulses bought and have not burned yet.
-     * The engine burns this much and no more, so any $PULSE its wallet holds
-     * for another reason, such as the dev's own buy, is never touched.
+     * Raw $PULSE the pulses bought and have not burned yet. The engine burns
+     * this much and no more, so any $PULSE its wallet holds for another
+     * reason, such as the dev's own buy, is never touched.
      */
-    toBurn?: string;
+    toBurn: string;
     /**
-     * A transaction that was sent and had not landed when its pulse gave up
-     * waiting. The next pulse settles it before doing anything else, so money
-     * is never counted or sent twice.
+     * A transaction that was sent and had not landed when the engine last
+     * looked. It is settled before anything else, so money is never counted
+     * or sent twice.
      */
-    inFlight?: InFlight | null;
+    inFlight: InFlight | null;
+  };
+  /** Creator fees: how far the wallet's history has been read, and what it added up to. */
+  fees: {
+    /** Newest transaction of the wallet that has been counted. */
+    cursor: string | null;
+    /** Lamports of creator fees seen so far. */
+    total: string;
   };
   totals: {
     pulsesRun: number;
@@ -55,29 +63,26 @@ export interface State {
     devSent: number;
   };
   index: {
-    /** Last block whose swaps are in `trades` and `points`. */
-    lastBlock: string;
+    /** Newest trade already in `trades` and `points`. */
+    cursor: string | null;
     trades: Trade[];
     points: Point[];
-    lastSqrtPriceX96: string | null;
   };
   /** Burns by the project's own wallets outside the pulses. */
-  burns: {
-    lastBlock: string;
-    items: BurnRecord[];
-  };
+  burns: { items: BurnRecord[] };
 }
 
 function fresh(token: string): State {
   return {
-    version: 1,
+    version: 2,
     token,
     pulseSeq: 0,
     pulses: [],
-    ledger: { escrow: '0', devHeld: '0', dryClaimed: '0' },
+    ledger: { escrow: '0', devHeld: '0', toBurn: '0', inFlight: null },
+    fees: { cursor: null, total: '0' },
     totals: { pulsesRun: 0, totalSpent: 0, totalBurned: 0, devSent: 0 },
-    index: { lastBlock: '0', trades: [], points: [], lastSqrtPriceX96: null },
-    burns: { lastBlock: '0', items: [] },
+    index: { cursor: null, trades: [], points: [] },
+    burns: { items: [] },
   };
 }
 
@@ -92,19 +97,18 @@ export class Store {
     this.state = state;
   }
 
+  /** Opens the saved state for `token`. A Solana address is case sensitive, so it is compared as it is. */
   static async open(dataDir: string, token: string): Promise<Store> {
     await mkdir(dataDir, { recursive: true });
     const file = join(dataDir, 'state.json');
-    let state = fresh(token.toLowerCase());
+    let state = fresh(token);
     try {
       const saved = JSON.parse(await readFile(file, 'utf8')) as State;
-      if (saved.version === 1 && saved.token === token.toLowerCase()) {
+      if (saved.version === 2 && saved.token === token) {
         state = saved;
-        // Saved before burns were tracked.
-        state.burns ??= { lastBlock: '0', items: [] };
-        log.info('state loaded', { pulses: saved.pulses.length, lastBlock: saved.index.lastBlock });
+        log.info('state loaded', { pulses: saved.pulses.length, trades: saved.index.trades.length });
       } else {
-        log.warn('saved state is for another token; starting fresh', { saved: saved.token });
+        log.warn('saved state is for another token or an older engine; starting fresh', { saved: saved.token });
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log.warn('could not read saved state; starting fresh', error);
@@ -120,15 +124,17 @@ export class Store {
   addSwaps(trades: Trade[], points: Point[]): void {
     const index = this.state.index;
     index.trades.push(...trades);
+    // Points are kept in time order. Trades read later than a price sample can be older than it.
+    const lastT = index.points.at(-1)?.t ?? 0;
     index.points.push(...points);
+    if (points.length && points[0].t < lastT) index.points.sort((a, b) => a.t - b.t);
     if (index.trades.length > KEEP_TRADES) index.trades.splice(0, index.trades.length - KEEP_TRADES);
     if (index.points.length > KEEP_POINTS) index.points.splice(0, index.points.length - KEEP_POINTS);
   }
 
   /**
    * Adds burns made outside the pulses. `isPulseBurn` says which transactions
-   * are a pulse's own burn: those are left out, and dropped if an earlier pass
-   * stored one before its pulse was recorded, so they can never crowd the
+   * are a pulse's own burn: those are left out, so they can never crowd the
    * real entries out of the list.
    */
   addBurns(burns: BurnRecord[], isPulseBurn: (tx: string) => boolean = () => false): void {

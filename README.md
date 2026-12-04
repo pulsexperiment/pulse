@@ -1,6 +1,6 @@
 # PULSE
 
-The site for $PULSE on Montra (Elysium). Every 5 minutes, 50% of the creator fees become one buy into the chart, and what that buy returned is burned. The page shows the clock, the pot, the trades, the totals, the price chart with every pulse marked, the rules, the launchpad split and the pulse log.
+The site for $PULSE on StonkFun (Solana). Every 5 minutes, 50% of the creator fees become one buy into the chart, and what that buy returned is burned. The page shows the clock, the pot, the trades, the totals, the price chart with every pulse marked, the rules, the launchpad split and the pulse log.
 
 Static site: Vite and TypeScript, no framework, fonts bundled.
 
@@ -60,7 +60,7 @@ Set these on the host (or in `.env` locally). All of them are listed in `.env.ex
 | `VITE_API_BASE` | Engine API, no trailing slash. Switches the page from simulated to live. |
 | `VITE_TOKEN_ADDRESS` | $PULSE contract. Shown in the hero, copied on click. |
 | `VITE_ENGINE_WALLET` | Wallet that signs every claim, buy and burn. |
-| `VITE_BUY_URL` | Where "Buy $PULSE" goes: the token's page on Montra. |
+| `VITE_BUY_URL` | Where "Buy $PULSE" goes: the coin's page on StonkFun. |
 | `VITE_PAD_URL` | The launchpad app, for "Launch a coin" and "See the coins". |
 | `VITE_X_URL` | X account. The X buttons stay hidden until this is set. |
 | `VITE_CODE_URL` | The public repository. The GitHub links stay hidden until this is set. |
@@ -84,7 +84,7 @@ Four JSON endpoints under `VITE_API_BASE`. The engine must allow this site's ori
 | `/api/trades` | Recent trades, newest first |
 | `/api/chart` | `points` (`t`, `c` in USD) and every pulse. Accepts `?since=<unix seconds>`. |
 
-Field names are read leniently, so an engine that still uses the original names (`nextBlastAt`, `blastsRun`, `spentEth`, `potEth`, `unsweptEth`, ...) works without being renamed. The neutral names (`nextPulseAt`, `pulsesRun`, `spent`, `pot`, `accruing`, ...) work too. Amounts are in the quote asset, which on Elysium is HYPE.
+Field names are read leniently, so an engine that still uses the original names (`nextBlastAt`, `blastsRun`, `spentEth`, `potEth`, `unsweptEth`, ...) works without being renamed. The neutral names (`nextPulseAt`, `pulsesRun`, `spent`, `pot`, `accruing`, ...) work too. Amounts are in the quote asset, which for $PULSE is SOL.
 
 To develop against a remote engine that does not allow localhost, set `DEV_API_PROXY` to the engine's URL and `VITE_API_BASE=http://localhost:5173`. The dev server then forwards `/api`.
 
@@ -92,9 +92,9 @@ To develop against a remote engine that does not allow localhost, set `DEV_API_P
 
 The pulse runs every 5 minutes with 50% of the creator fees. Both are set in `src/config.ts` (`intervalSec`, `sharePct`) and are also written into the page copy in `index.html` and the share card in `scripts/og.mjs`, so change all three together.
 
-`src/config.ts` also holds the engine defaults shown in "The rules" while the page is in preview: smallest pulse `0.05 HYPE`, gas reserve `0.1 HYPE`, slippage `5%`. They are placeholders. In live mode the engine's own values replace them.
+`src/config.ts` also holds the engine defaults shown in "The rules" while the page is in preview: smallest pulse `0.01 SOL`, fee reserve `0.02 SOL`, slippage `5%`. They are placeholders. In live mode the engine's own values replace them.
 
-The explorer defaults to `https://elysium.kinetiq.xyz` with `/address/<hash>` and `/tx/<hash>` paths. Override with `VITE_EXPLORER_URL` if the engine does not send its own links.
+The explorer defaults to `https://solscan.io` with `/account/<address>` and `/tx/<signature>` paths. Override with `VITE_EXPLORER_URL` if the engine does not send its own links.
 
 ## Layout
 
